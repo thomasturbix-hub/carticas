@@ -3,7 +3,7 @@
  * Render en alta resolución sin tocar coordenadas: el juego sigue maquetado en 1280×720 LÓGICOS,
  * pero el lienzo es 1280·R × 720·R píxeles reales y cada cámara hace zoom R.
  *
- *   R = clamp(round2(min(innerWidth·dpr / 1280, innerHeight·dpr / 720)), 1, 2.25)   (calidad «Automática»)
+ *   R = clamp(round2(min(innerWidth·dpr / 1280, innerHeight·dpr / 720)), 1, 2)   (calidad «Automática»)
  *   «Alta» fuerza R = 2 · «Rendimiento» R = 1 (como antes). Se lee de cm_opts.gfx al arrancar.
  *   Prueba / comparación: ?res=1.5 en la URL (o window.CM_FORCE_R) fija R.
  *
@@ -17,7 +17,7 @@
  * ===================================================================== */
 (function (root) {
   'use strict';
-  const MAX_R = 2.25;
+  const MAX_R = 2;   // tope pedido (antes 2,25); si en móvil va justo, se puede bajar a 1,75
   const MODES = ['auto', 'high', 'perf'];
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const round2 = (v) => Math.round(v * 100) / 100;
@@ -29,10 +29,12 @@
       return o && MODES.includes(o.gfx) ? o.gfx : 'auto';
     } catch (e) { return 'auto'; }
   }
-  /** R automática: la que llena la pantalla real (CSS × devicePixelRatio) sin pasarse de 2,25. */
+  /** R automática: la que llena la pantalla real (CSS × devicePixelRatio) sin pasarse de 2. */
   function autoR() {
     const dpr = root.devicePixelRatio || 1;
-    const w = root.innerWidth || 1280, h = root.innerHeight || 720;
+    // El juego es apaisado: si arranca con el móvil en vertical, se mide como si ya estuviera girado
+    // (antes salía R = 1 y, al girar el teléfono, todo se veía borroso hasta recargar)
+    const a = root.innerWidth || 1280, b = root.innerHeight || 720, w = Math.max(a, b), h = Math.min(a, b);
     return clamp(round2(Math.min((w * dpr) / 1280, (h * dpr) / 720)), 1, MAX_R);
   }
   function forcedR() {

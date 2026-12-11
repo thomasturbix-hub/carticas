@@ -2413,6 +2413,20 @@
    * añade una entrada { version, date, title, items: [{ head, lines }] } al principio. */
   const PATCH_NOTES = [
     {
+      version: '3.8', date: '2026-12-11', title: 'Más nítido, más vivo',
+      items: [
+        { head: 'Alta resolución y combate renovado', icon: 'star', lines: [
+          'El juego se dibuja a la resolución real de tu pantalla: textos, cartas y personajes mucho más nítidos (Ajustes → Calidad gráfica).',
+          'Cartas más grandes y legibles, barras de PV con marco de latón, orbe de Energía que respira y retratos grandes al elegir personaje.'] },
+        { head: 'Escenarios', icon: 'book', lines: [
+          'El jefe del Acto I ya no lucha sobre un fondo liso: el bosque pintado, de noche cerrada.',
+          'Cada evento ocurre en el paisaje de su acto: bosque, cumbres nevadas o caverna arcana.'] },
+        { head: 'Progreso y móvil', icon: 'disk', lines: [
+          'Ajustes → Exportar / Importar progreso: copia tu partida y tu progreso a otro dispositivo.',
+          'Con el móvil en vertical, un aviso te pide girarlo; y si el juego arrancó así, ya no se ve borroso al girarlo.'] }
+      ]
+    },
+    {
       version: '3.7', date: '2026-11-12', title: 'La Grieta baraja',
       items: [
         { head: 'Intro de Arcandia', icon: 'book', lines: [

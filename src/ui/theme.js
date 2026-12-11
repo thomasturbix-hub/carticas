@@ -42,6 +42,7 @@
     parchment: '#ecdebe', parchmentEdge: '#d6c39a', ink: '#2a1c12', keyword: '#7a2e0e', outline: '#1a0f08',
     typeBg: Object.freeze({ attack: ['#5c1c14', '#1c0806'], skill: ['#173554', '#07111d'], power: ['#6b4b15', '#221706'], curse: ['#40364a', '#141118'] }),
     rarity: Object.freeze({ uncommon: '#6fb6ff', rare: '#f2c94c', legendary: '#ffe08a', special: '#d9822b' }),   // común e inicial: sin gema
+    text: Object.freeze({ descMax: 15, descMin: 10, name: 18, nameMin: 12, kw: 12, cost: 22 }),   // tamaños dentro de la carta (rediseño: antes 13 · 16 · 11 · 20); el efecto baja de 15 a 10 solo si no cabe
     upgradeGlow: 'rgba(255, 210, 90, 0.85)', cost: Object.freeze({ ringHi: '#f7dc8a', ring: '#c09034', ringLo: '#6b4a12', core: '#1a1210' })
   });
 
@@ -69,6 +70,20 @@
       summon: 0x6fd08a, bond: 0xa8e6b8, engrave: 0xe0b46a, detonate: 0xff9a52, runePower: 0xf0cf7a, frost: 0x7fb8dc, iceShield: 0xcfeaff })
   });
 
+  /**
+   * Combate (rediseño visual · fase «combate»): barra superior, barras de PV, orbe de Energía, mano y suelo.
+   * Materiales del mundo: piedra oscura, latón/oro viejo, brasa y pergamino. Sin colores nuevos: todo deriva de `color`/`game`.
+   */
+  const combat = Object.freeze({
+    hud: Object.freeze({ h: 50, top: 0x1d1813, bottom: 0x070908, alpha: 0.95, edge: 0xdaba65, edgeAlpha: 0.6, shadow: 12 }),
+    bar: Object.freeze({ frame: 0x050403, edge: 0xdaba65, edgeAlpha: 0.6, trough: 0x1a1210, shine: 0.24, depth: 0.3, ticks: Object.freeze([0.25, 0.5, 0.75]), tickAlpha: 0.32 }),
+    orb: Object.freeze({ r: 50, socket: 0x1b0c05, core: 0xc4621c, hot: 0xffc24a, glow: 0xff8a2a, ring: 0xdaba65 }),
+    hand: Object.freeze({ scale: 1, minScale: 0.84, hoverScale: 1.28, maxSpacing: 150 }),
+    floor: Object.freeze({ from: 420, alpha: 0.6 }),       // sombra al pie de la pantalla: la mano se lee sobre cualquier fondo
+    light: 0xffffff, pileTint: 0x8a7a66,                  // brillos (siempre con alfa) y dorsos de debajo en las pilas
+    plate: Object.freeze({ fill: 0x0b0806, alpha: 0.72, edge: 0xdaba65, edgeAlpha: 0.45, padX: 14, h: 30 })   // placa del nombre de las criaturas
+  });
+
   /* ---------- utilidades de color ---------- */
   /** '#rrggbb' o número → número 0xrrggbb. */
   const num = (c) => (typeof c === 'number' ? c : parseInt(String(c).replace('#', ''), 16));
@@ -80,5 +95,5 @@
     return (ch[0] << 16) | (ch[1] << 8) | ch[2];
   }
 
-  root.CM_THEME = Object.freeze({ color, alpha, card, font, size, MIN_SIZE, space, radius, borderWidth, dur, button, game, num, css, shade });
+  root.CM_THEME = Object.freeze({ color, alpha, card, font, size, MIN_SIZE, space, radius, borderWidth, dur, button, game, combat, num, css, shade });
 })(typeof window !== 'undefined' ? window : globalThis);

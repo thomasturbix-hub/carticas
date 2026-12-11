@@ -38,9 +38,24 @@
   #loader { font-family: var(--font-display); font-size: 2.4rem; color: var(--gold); letter-spacing: .02em; text-align: center; }
   #loader small { display: block; font-family: var(--font-body); font-size: 1rem; color: var(--muted); margin-top: .5rem; }
   #fatal { max-width: 34rem; text-align: center; line-height: 1.5; }
+  /* Móvil en vertical: el juego es apaisado; pedimos girar el teléfono en vez de enseñarlo diminuto */
+  #rotate { display: none; }
+  @media (orientation: portrait) and (pointer: coarse) and (max-width: 900px) {
+    #rotate { display: flex; position: fixed; inset: 0; z-index: 10; flex-direction: column; align-items: center; justify-content: center; gap: 1.2rem;
+      background: radial-gradient(circle at 50% 40%, #1d2a22 0%, var(--ink) 70%); color: var(--parch); text-align: center; padding: 2rem; }
+    #rotate b { font-family: var(--font-display); font-size: 2.2rem; color: var(--gold); font-weight: 400; }
+    #rotate span { font-size: 1.1rem; color: var(--muted); max-width: 18rem; line-height: 1.4; }
+    #rotate svg { width: 96px; height: 96px; animation: cm-turn 2.4s ease-in-out infinite; }
+    @keyframes cm-turn { 0%, 30% { transform: rotate(0deg); } 60%, 100% { transform: rotate(-90deg); } }
+  }
 </style>
 
 <div id="game"><div id="loader">Carticas Mágicas<small>Encendiendo las brasas…</small></div></div>
+<div id="rotate" aria-live="polite"><svg viewBox="0 0 64 64" fill="none" stroke="#e6c066" stroke-width="3" stroke-linecap="round"><rect x="20" y="8" width="24" height="44" rx="4"/><circle cx="32" cy="45" r="1.6" fill="#e6c066"/></svg><b>Gira el móvil</b><span>Carticas Mágicas se juega en horizontal.</span></div>
+<script>
+  // Texto del aviso de girar en inglés si el navegador no está en español
+  if (!/^es/i.test(navigator.language || 'es')) { const r = document.getElementById('rotate'); r.querySelector('b').textContent = 'Turn your phone'; r.querySelector('span').textContent = 'Carticas Mágicas is played in landscape.'; }
+</script>
 
 <script src="vendor/phaser.min.js"></script>
 <script src="src/ui/hires.js"></script>

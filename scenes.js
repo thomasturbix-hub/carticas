@@ -516,7 +516,7 @@
         U.Store.set(SAVE_WARN_KEY, '1');
         Sfx.play('click');
         this.scene.restart();   // repinta el título sin el aviso (y sin su botón en el foco del mando)
-      }, { w: 44, h: 44, size: SZ.body, variant: 'ghost' });
+      }, { w: 48, h: 48, size: SZ.body, variant: 'ghost' });   // 48: alto mínimo de botón del sistema
       x.setDepth(LY.units + 7); x.noMain = true;
       this.localWarnObjs = { g, t, x };
     }
@@ -1051,10 +1051,22 @@
       g.lineStyle(TH.borderWidth, selected ? C.gold : open ? (cd.color || C.line) : TC.line, 1); g.strokeRoundedRect(x - W / 2, y - H / 2, W, H, TH.radius);
       if (selected) { const glow = this.add.circle(x, y - 70, 90, cd.color || C.ember, 0.12); this.tweens.add({ targets: glow, alpha: 0.24, scale: 1.08, duration: DUR.ambient, yoyo: true, repeat: -1 }); }
       const key = 'art_' + (cd ? cd.art : 'mage');
-      const img = this.add.image(x, y + 10, key).setOrigin(0.5, 1);
-      img.setScale(Math.min(170 / this.textures.get(key).getSourceImage().height, (W - 40) / this.textures.get(key).getSourceImage().width));
-      if (!open) { img.setTint(TC.shade).setAlpha(0.8); this.add.image(x, y - 70, 'ic_lock').setIconScale(0.7); }
       const compact = W < 100;   // 6+ personajes: tarjeta estrecha con nombre, título y PV (el resto va en el detalle de la derecha)
+      const src = this.textures.get(key).getSourceImage();
+      let img;
+      if (compact) {
+        // Rediseño: retrato de medio cuerpo que llena la parte de arriba de la tarjeta (recorte de la ilustración, sin máscaras)
+        const PW = W - 8, PH = H / 2 + 2, sc = (PW * 1.45) / src.width;
+        img = this.add.image(x, y - H / 2 + 4, key).setOrigin(0.5, 0).setScale(sc);
+        const cw = PW / sc, ch = Math.min(src.height, PH / sc);
+        img.setCrop((src.width - cw) / 2, 0, cw, ch);
+        const fade = this.add.graphics();   // la ilustración se funde con el panel por abajo
+        fade.fillGradientStyle(TC.shade, TC.shade, TC.shade, TC.shade, 0, 0, 0.85, 0.85); fade.fillRect(x - PW / 2, y - H / 2 + 4 + PH - 40, PW, 40);
+      } else {
+        img = this.add.image(x, y + 10, key).setOrigin(0.5, 1);
+        img.setScale(Math.min(170 / src.height, (W - 40) / src.width));
+      }
+      if (!open) { img.setTint(TC.shade).setAlpha(0.8); this.add.image(x, y - 70, 'ic_lock').setIconScale(0.7); }
       if (open && compact) {
         U.fitLine(T(this, x, y + 32, cd.name, { size: SZ.body, bold: true, color: cd.color }), W - 10);
         U.fitText(T(this, x, y + 70, cd.title, { size: SZ.small, wrap: W - 14, align: 'center', color: C.muted }), W - 14, 40, SZ.micro);
@@ -1568,11 +1580,24 @@
   // de los pies (y≈480 + sombra). Al pasar el ratón sube y se agranda para leerla entera.
   // Mano: hasta ~870 px (x 190…1060: sin tapar las pilas ni «Terminar turno»); escala 0.9 hasta 6 cartas y
   // baja lineal hasta 0.76 con 10. La carta elevada aparta a sus vecinas (±40 / ±20 px).
-  const HAND = { y: 592, arc: 8, tilt: 0.05, scale: 0.9, left: 190, right: 1060, hoverY: 560, hoverScale: 1.15, spread: [40, 20] };
+  const HAND = { y: 586, arc: 8, tilt: 0.05, scale: TH.combat.hand.scale, left: 190, right: 1060, hoverY: 548, hoverScale: TH.combat.hand.hoverScale, spread: [46, 22] };   // rediseño «combate»: cartas a tamaño 1 (antes 0,9) y lectura a 1,28
   /** Móvil (pantalla de menos de 900 px de ancho): las cartas de la mano un 12 % más grandes para leerlas con el dedo. */
-  const MOBILE_HAND_K = 1.12;
+  /**
+   * Placa del nombre (rediseño «combate»): una pastilla de piedra oscura con filo de oro viejo detrás del nombre de la criatura.
+   * Devuelve un Container [placa, texto] en la posición del texto (se oculta / desvanece junto con él).
+   */
+  function namePlate(scene, t) {
+    const P = TH.combat.plate, w = t.width + P.padX * 2, h = Math.max(P.h, t.height + 4);
+    const g = scene.add.graphics();
+    g.fillStyle(P.fill, P.alpha); g.fillRoundedRect(-w / 2, -h / 2, w, h, h / 2);
+    g.lineStyle(1.5, P.edge, P.edgeAlpha); g.strokeRoundedRect(-w / 2, -h / 2, w, h, h / 2);
+    const c = scene.add.container(t.x, t.y, [g]);
+    t.setPosition(0, 0); c.add(t); c.label = t;
+    return c;
+  }
+  const MOBILE_HAND_K = 1.06;   // con la mano ya a tamaño 1, 1,06 sigue siendo más grande que la antigua mano de móvil (0,9 × 1,12)
   const handK = () => ((root.innerWidth || 1280) < 900 ? MOBILE_HAND_K : 1);
-  const handScale = (n) => (n <= 6 ? 0.9 : Math.max(0.76, 0.9 - (n - 6) * 0.035)) * handK();
+  const handScale = (n) => (n <= 6 ? HAND.scale : Math.max(TH.combat.hand.minScale, HAND.scale - (n - 6) * 0.035)) * handK();
 
   /**
    * Iconos de estado del combate. Nombre y explicación salen del glosario (data.js GLOSSARY, por id);
@@ -1688,13 +1713,26 @@
 
       // Fondo pintado del acto (o el procedural) + viñeta; encima, la capa de ambiente del acto y un parallax sutil
       const act = E.actOf(this.run);
-      const bgKey = act >= 3 ? 'bg_act3' : act === 2 ? 'bg_act2' : (c.kind !== 'boss' ? 'bg_forest' : null);
+      // Jefe del Acto I: el mismo bosque pintado, pero de noche cerrada (tinte morado, viñeta doble y halo tras el jefe)
+      const bossForest = act === 1 && c.kind === 'boss' && this.textures.exists('bg_forest');
+      const bgKey = act >= 3 ? 'bg_act3' : act === 2 ? 'bg_act2' : 'bg_forest';
       let bgImg = null;
       if (bgKey && this.textures.exists(bgKey)) {
         bgImg = this.add.image(640, 360, bgKey).setDisplaySize(1280, 720);
+        if (bossForest) {
+          bgImg.setTint(0x9a7fc0, 0x9a7fc0, 0x6f5a8c, 0x6f5a8c);
+          this.add.rectangle(640, 360, 1280, 720, 0x0c0414, 0.38);
+          const halo = this.add.graphics().setBlendMode(Phaser.BlendModes.ADD);
+          for (let i = 10; i >= 1; i--) { halo.fillStyle(0xb04aff, 0.022); halo.fillEllipse(930, 330, 70 * i, 52 * i); }
+          this.tweens.add({ targets: halo, alpha: { from: 0.75, to: 1 }, duration: 2600, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+          this.add.image(640, 360, 'vignette');
+        }
         this.add.image(640, 360, 'vignette');
       } else {
         backdrop(this, themeFor(this.run, c.kind === 'boss'));
+        // Sombra al pie (rediseño «combate»): oscurece el suelo bajo la mano para que las cartas se lean sobre cualquier fondo
+        { const FL = TH.combat.floor, g = this.add.graphics().setDepth(LY.world - 1);
+          g.fillGradientStyle(TC.shade, TC.shade, TC.shade, TC.shade, 0, 0, FL.alpha, FL.alpha); g.fillRect(0, FL.from, 1280, 720 - FL.from); }
       }
       A.ambient(this, act);                       // I luciérnagas · II nieve · III runas y motas
       if (bgImg) A.parallax(this, [bgImg], 3);
@@ -1855,7 +1893,7 @@
       this.mageIdle = A.idle(this, this.mage, this.mageBaseScale, 'normal', { noGestures: true });
       if (U.Look.aura) this.lookAura(x);   // Parche 3.6: aura cosmética (Afinidad 10 o hito del compendio)
       // Nombre, vida y estados encima de la cabeza (debajo de los pies está la mano de cartas)
-      T(this, x, top - 46, E.charDef(this.run).name, { size: 26, font: 'display', color: E.charDef(this.run).color, stroke: 0x000000, strokeThickness: 4 });
+      namePlate(this, T(this, x, top - 52, E.charDef(this.run).name, { size: 26, font: 'display', color: E.charDef(this.run).color, stroke: 0x000000, strokeThickness: 4 }));
       this.pBar = U.hpBar(this, x, top - 20, 230, 20);
       { const set0 = this.pBar.set; this.pBar.set = (hp, max, ...rest) => { set0(hp, max, ...rest); if (this.lowHp) this.lowHp.update(hp / max); }; }   // viñeta de PV bajos
       this.pBlock = this.blockBadge(x - 140, top - 20);
@@ -2439,7 +2477,7 @@
       this.enemy.on('pointerout', () => this.tip.hide());
 
       const bw = !group ? Math.round(250 * S) : L.big ? 185 : this.run.combat.enemies.length >= 3 || this.run.combat.enemies.some((x) => (D.ENEMIES[x.id] || {}).tier === 'boss') ? 140 : 185;
-      this.eName = T(this, x, top - 46, e.name, { size: group ? 20 : 26, font: 'display', color: d.tier === 'normal' ? C.parch : C.blood, stroke: 0x000000, strokeThickness: 4 });
+      this.eName = namePlate(this, T(this, x, top - 52, e.name, { size: group ? 20 : 26, font: 'display', color: d.tier === 'normal' ? C.parch : C.blood, stroke: 0x000000, strokeThickness: 4 }));
       this.eBar = U.hpBar(this, x, top - 20, bw, 20);
       this.eBlock = this.blockBadge(x - bw / 2 - 25, top - 20);
       // Estados: a la derecha de la barra con un enemigo; con varios, debajo (sin invadir al vecino)
@@ -2506,14 +2544,27 @@
       // Orbe de energía
       const ex = 96, ey = 600;
       this.orbXY = { x: ex, y: ey };
+      // Orbe (rediseño «combate»): halo de brasa, engaste oscuro, núcleo con degradado radial, reflejo y doble aro de latón
+      const O = TH.combat.orb;
+      const halo = this.add.graphics().setBlendMode(Phaser.BlendModes.ADD);
+      for (let k = 6; k >= 1; k--) { halo.fillStyle(O.glow, 0.05); halo.fillCircle(ex, ey, O.r + k * 5); }
+      if (!U.Opts.reduceMotion) this.tweens.add({ targets: halo, alpha: { from: 1, to: 0.55 }, duration: TH.dur.ambient, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
       const orb = this.add.graphics();
-      orb.fillStyle(0x2a1206, 1); orb.fillCircle(ex, ey, 46);
-      orb.fillStyle(C.ember, 1); orb.fillCircle(ex, ey, 40);
-      orb.fillStyle(C.flame, 0.6); orb.fillCircle(ex - 8, ey - 10, 20);
-      orb.lineStyle(3, C.gold, 1); orb.strokeCircle(ex, ey, 46);
-      this.energyT = T(this, ex, ey, '', { size: 34, font: 'display', stroke: 0x2a1206, strokeThickness: 5 });
-      this.energyOrb = this.add.container(0, 0, [orb, this.energyT]);
-      const hit = this.add.circle(ex, ey, 46).setInteractive();
+      orb.fillStyle(TC.shade, 0.45); orb.fillEllipse(ex + 3, ey + O.r - 2, O.r * 1.7, 14);                 // sombra al suelo
+      orb.fillStyle(O.socket, 1); orb.fillCircle(ex, ey, O.r);
+      const steps = 10;
+      for (let i = 0; i < steps; i++) {                                                                    // núcleo: borde oscuro → centro caliente
+        const t = i / (steps - 1), col = Phaser.Display.Color.Interpolate.ColorWithColor(Phaser.Display.Color.ValueToColor(O.core), Phaser.Display.Color.ValueToColor(O.hot), 1, t);
+        orb.fillStyle(Phaser.Display.Color.GetColor(col.r, col.g, col.b), 1);
+        orb.fillCircle(ex - t * 6, ey - t * 8, (O.r - 6) * (1 - t * 0.62));
+      }
+      orb.fillStyle(TH.combat.light, 0.28); orb.fillEllipse(ex - 13, ey - 21, 30, 15);                            // reflejo
+      orb.lineStyle(4, O.ring, 1); orb.strokeCircle(ex, ey, O.r);
+      orb.lineStyle(1.5, TC.shade, 0.55); orb.strokeCircle(ex, ey, O.r - 3);
+      orb.lineStyle(1, O.ring, 0.45); orb.strokeCircle(ex, ey, O.r + 4);
+      this.energyT = T(this, ex, ey + 1, '', { size: 38, font: 'display', stroke: 0x2a1206, strokeThickness: 6 });
+      this.energyOrb = this.add.container(0, 0, [halo, orb, this.energyT]);
+      const hit = this.add.circle(ex, ey, TH.combat.orb.r).setInteractive();
       this.energyHit = hit;
       hit.on('pointerover', () => { const p0 = this.run.combat.player; this.tip.show(ex + 50, ey - 90, `${U.glossName('energy')} ${p0.energy}/${p0.maxEnergy}`, U.glossDesc('energy', { n: p0.energy, m: p0.maxEnergy })); });
       // Contador de Combo (2+ cartas jugadas este turno)
@@ -2525,8 +2576,14 @@
 
       // Pilas
       const pile = (x, label, getter, title) => {
+        // Pila (rediseño «combate»): dos dorsos detrás dan grosor de mazo; el número va en una ficha de latón
+        const dir = x < 640 ? 1 : -1;
+        for (let k = 2; k >= 1; k--) this.add.image(x + dir * k * 3, 676 - k * 3, U.cardBackKey(this)).setScale(0.62).setTint(TH.combat.pileTint).setAlpha(0.9);
         const back = this.add.image(x, 676, U.cardBackKey(this)).setScale(0.62);
-        const t = T(this, x + 24, 694, '0', { size: 18, bold: true, stroke: 0x000000, strokeThickness: 4 });
+        const badge = this.add.graphics();
+        badge.fillStyle(TC.deep, 0.95); badge.fillCircle(x + 22, 694, 15);
+        badge.lineStyle(2, TC.gold, 0.9); badge.strokeCircle(x + 22, 694, 15);
+        const t = T(this, x + 22, 694, '0', { size: 17, bold: true, stroke: 0x000000, strokeThickness: 3 });
         back.setInteractive({ useHandCursor: true });
         back.on('pointerover', () => this.tip.show(x - 60, 560, `${label} · ${getter().length}`, _t('s.clic_para_ver_las_cartas')));
         back.on('pointerout', () => this.tip.hide());
@@ -2881,7 +2938,7 @@
     slot(i, n) {
       const mid = (n - 1) / 2, k = i - mid, t = mid > 0 ? k / mid : 0;
       const sc = handScale(n), cw = 160 * sc, avail = HAND.right - HAND.left, cx = (HAND.left + HAND.right) / 2;
-      const spacing = n > 1 ? Math.min(138, (avail - cw) / (n - 1)) : 0;
+      const spacing = n > 1 ? Math.min(TH.combat.hand.maxSpacing, (avail - cw) / (n - 1)) : 0;
       return { x: cx + k * spacing, y: HAND.y + t * t * HAND.arc, r: t * HAND.tilt, scale: sc, spacing };
     }
     /** Desplazamiento lateral de la carta i cuando la j está elevada (las vecinas se apartan). */
@@ -4187,7 +4244,7 @@
         this.gemBox.removeAll(true); this.gems = [];
         for (let i = 0; i < n; i++) {
           const a = Phaser.Math.DegToRad(-90 + (i - (n - 1) / 2) * 26);
-          const g = this.add.graphics().setPosition(Math.cos(a) * 62, Math.sin(a) * 62);
+          const g = this.add.graphics().setPosition(Math.cos(a) * (TH.combat.orb.r + 16), Math.sin(a) * (TH.combat.orb.r + 16));
           g.full = null; this.gemBox.add(g); this.gems.push(g);
         }
         this.gemShown = null;
@@ -4929,7 +4986,9 @@
       const run = this.run = this.registry.get('run');
       const p = run.pending, ev = D.EVENTS[p.id];
       Codex.see('events', p.id);   // Parche 3.6: los eventos vistos cuentan para los hitos del compendio
-      U.sceneBackdrop(this, FORGE_EVENTS.includes(p.id) ? 'forge' : 'altar');   // forja y herrería: fragua · el resto (y el Altar Maldito): altar
+      // forja y herrería: fragua · Altar Maldito: altar · el resto: el paisaje del acto (bosque, cumbres o caverna)
+      const evAct = E.actOf(run), evBg = FORGE_EVENTS.includes(p.id) ? 'forge' : p.id === 'altarmaldito' ? 'altar' : evAct >= 3 ? 'act3' : evAct === 2 ? 'act2' : 'forest';
+      U.sceneBackdrop(this, this.textures.exists('bg_' + evBg) ? evBg : 'altar');
       this.tip = tooltip(this);
       this.hud = hud(this, run, { tip: this.tip });
       const g = this.add.graphics();
@@ -5327,7 +5386,7 @@
         icon('ic_' + D.ALL_RELICS[h.relic].icon, 0.6);
         big('×' + h.n);
         line(62, D.ALL_RELICS[h.relic].name, { bold: true, size: 18 });
-        line(92, _t('hl.uses'), { color: C.muted, size: 15 });
+        line(92, _t(h.n === 1 ? 'hl.use1' : 'hl.uses'), { color: C.muted, size: 15 });
       } else if (h.kind === 'epic') {
         icon('ic_crown', 0.6);
         big(h.epic === 'oneshot' ? String(h.dmg) : h.epic === 'lowhp' ? _t('hl.hp', { n: h.hp }) : String(h.n));

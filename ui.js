@@ -1048,7 +1048,10 @@
     forge: { col: 0xff8a3d, n: 18, rise: true },       // brasas
     rest: { col: 0xffa04a, n: 14, rise: true },        // brasas de la hoguera
     treasure: { col: 0xffd76a, n: 16, rise: false },   // polvo dorado
-    altar: { col: TH.game.arcane, n: 14, rise: false } // motas moradas
+    altar: { col: TH.game.arcane, n: 14, rise: false }, // motas moradas
+    forest: { col: 0xd8f08a, n: 16, rise: false },     // luciérnagas (eventos del Acto I)
+    act2: { col: 0xeaf4ff, n: 18, rise: false },       // copos (eventos del Acto II)
+    act3: { col: TH.game.arcane, n: 16, rise: false }  // motas arcanas (eventos del Acto III)
   };
   function sceneBackdrop(scene, key, fallback = 'night') {
     const tk = 'bg_' + key;
@@ -1463,7 +1466,7 @@
   function guessDescSize(str, w, h) {
     if (!_measureCtx) _measureCtx = document.createElement('canvas').getContext('2d');
     const ctx = _measureCtx;
-    for (let fs = 13; fs > 10; fs--) {
+    for (let fs = TH.card.text.descMax; fs > TH.card.text.descMin; fs--) {
       ctx.font = `${fs}px ${TH.font.ui}`;
       let lines = 0;
       for (const para of String(str).split('\n')) {
@@ -1538,15 +1541,15 @@
     if (d.cost !== null) {
       const xCost = d.cost === 'X';   // Coste X: el medallón muestra «X»
       const realCost = xCost ? 'X' : (ctx.combat ? E.costIn(shown, ctx.combat) : vals.cost);   // Caos / Reloj: más barata este turno
-      const cost = T(scene, x0 + 17, y0 + 17, String(realCost), { size: 20, bold: true, color: (!xCost && (realCost < vals.cost || (shown.up && d.up && d.up.cost !== undefined))) ? C.leaf : C.parch });
+      const cost = T(scene, x0 + 17, y0 + 17, String(realCost), { size: TH.card.text.cost, bold: true, color: (!xCost && (realCost < vals.cost || (shown.up && d.up && d.up.cost !== undefined))) ? C.leaf : C.parch });
       c.add(cost);
       c.costText = cost;
     }
     // Nombre: arriba, dentro del hueco de la ilustración (gótica, crema con contorno oscuro)
     const NAME_Y = A.y + 12, NAME_W = A.w - 8;
-    const name = T(scene, A.x + A.w / 2, NAME_Y, E.cardName(shown), { size: 16, font: 'display', color: shown.up ? C.leaf : TH.num(TH.color.ink), stroke: K.outline, strokeThickness: 4 });
+    const name = T(scene, A.x + A.w / 2, NAME_Y, E.cardName(shown), { size: TH.card.text.name, font: 'display', color: shown.up ? C.leaf : TH.num(TH.color.ink), stroke: K.outline, strokeThickness: 4 });
     name.isCardName = true;
-    fitLine(name, NAME_W, 12);
+    fitLine(name, NAME_W, TH.card.text.nameMin);
     c.add(name);
     /**
      * Mano apretada: el nombre se alinea a la izquierda y cabe entero en la franja visible
@@ -1556,7 +1559,7 @@
       if (c._compact === visW) return;
       c._compact = visW;
       name.setScale(1);
-      if (!visW) { name.setOrigin(0.5, 0.5).setPosition(A.x + A.w / 2, NAME_Y).setWordWrapWidth(null).setFontSize(16).setAlign('center'); fitLine(name, NAME_W, 12); return; }
+      if (!visW) { name.setOrigin(0.5, 0.5).setPosition(A.x + A.w / 2, NAME_Y).setWordWrapWidth(null).setFontSize(TH.card.text.name).setAlign('center'); fitLine(name, NAME_W, TH.card.text.nameMin); return; }
       const w = Math.max(40, Math.min(NAME_W, visW - (A.x - x0) - 6));
       name.setOrigin(0, 0.5).setPosition(A.x + 4, NAME_Y + 2).setAlign('left');
       let size = 16;   // encoge sin partir palabras: primero en una línea; si no cabe, en dos (por palabras)
@@ -1572,10 +1575,10 @@
     // Margen interior del pergamino: el texto nunca toca el borde (si no cabe, baja la letra hasta 10 px y solo después se estrecha)
     const PAD_X = Number(root.CM_CARD_PAD_X || 8), PAD_Y = Number(root.CM_CARD_PAD_Y || 3);   // 8 px a los lados; arriba y abajo 3 px (el marco ya aporta su bisel)
     // Palabras clave: en la ilustración, justo encima del tipo (dorado con contorno), para dejar el pergamino entero al efecto
-    const kwT = kws ? T(scene, A.x + A.w / 2, A.y + A.h - 22, kws, { size: 11, bold: true, color: TH.color.gold, stroke: K.outline, strokeThickness: 3 }) : null;
+    const kwT = kws ? T(scene, A.x + A.w / 2, A.y + A.h - 22, kws, { size: TH.card.text.kw, bold: true, color: TH.color.gold, stroke: K.outline, strokeThickness: 3 }) : null;
     if (kwT) { fitLine(kwT, A.w - 10, 9); c.add(kwT); }
     const descTop = P.y + PAD_Y, descH = P.h - PAD_Y * 2, DESC_W = P.w - PAD_X * 2;
-    const desc = T(scene, P.x + P.w / 2, descTop + descH / 2, '', { size: 13, align: 'center', wrap: DESC_W, lineSpacing: -2, color: TH.num(K.ink) });
+    const desc = T(scene, P.x + P.w / 2, descTop + descH / 2, '', { size: TH.card.text.descMax, align: 'center', wrap: DESC_W, lineSpacing: -2, color: TH.num(K.ink) });
     c.add(desc);
     // Conservar: candado pequeño en la esquina del arte
     if (d.retain) c.add(scene.add.image(A.x + A.w - 11, A.y + 30 + (card && card.legacy ? 21 : 0), 'ic_lock').setIconScale(0.28));
@@ -1610,7 +1613,7 @@
     const fitDesc = () => {
       desc.setScale(1).setWordWrapWidth(DESC_W, true);   // volver al ancho del pergamino (un refresh anterior pudo dejarlo estrechado)
       desc.setFontSize(guessDescSize(desc.text, DESC_W, descH));   // un solo repintado en la mayoría de cartas (antes: uno por tamaño probado)
-      fitText(desc, DESC_W, descH, 10);
+      fitText(desc, DESC_W, descH, TH.card.text.descMin);
       for (let k = 0.95; desc.height > descH && k >= 0.69; k -= 0.05) { desc.setWordWrapWidth(DESC_W / k, true); desc.setScale(k, 1); }
       if (desc.height > descH) desc.setScale(desc.scaleX, descH / desc.height);
     };
@@ -1811,15 +1814,33 @@
   /* =================================================================
    * Barra de vida
    * ================================================================= */
+  /**
+   * Barra de PV (rediseño «combate»): marco de latón, canal oscuro hundido, relleno con brillo arriba y sombra abajo,
+   * marcas al 25/50/75 % y el tramo perdido en blanco que se encoge después. API: c.set(hp, max, block, animate).
+   */
   function hpBar(scene, x, y, w, h, color = C.blood) {
+    const B = TH.combat.bar;
     const c = scene.add.container(x, y);
+    const r = h / 2 + 3;
     const bg = scene.add.graphics();
-    bg.fillStyle(0x0a0d0c, 1); bg.fillRoundedRect(-w / 2 - 2, -h / 2 - 2, w + 4, h + 4, h / 2 + 2);
-    const ghost = scene.add.rectangle(-w / 2, 0, w, h, 0xffffff, 0.55).setOrigin(0, 0.5);
+    bg.fillStyle(B.frame, 0.95); bg.fillRoundedRect(-w / 2 - 4, -h / 2 - 4, w + 8, h + 8, r);           // marco
+    bg.fillStyle(B.trough, 1); bg.fillRect(-w / 2, -h / 2, w, h);                                          // canal
+    bg.fillStyle(TH.color.shade, 0.45); bg.fillRect(-w / 2, -h / 2, w, Math.max(2, h * 0.22));                   // sombra interior (hundido)
+    const ghost = scene.add.rectangle(-w / 2, 0, w, h, TH.combat.light, 0.55).setOrigin(0, 0.5);
     const fill = scene.add.rectangle(-w / 2, 0, w, h, color, 1).setOrigin(0, 0.5);
+    const shine = scene.add.rectangle(-w / 2, -h / 2, w, Math.max(2, h * 0.42), TH.combat.light, B.shine).setOrigin(0, 0);   // luz de arriba
+    const depth = scene.add.rectangle(-w / 2, h / 2, w, Math.max(2, h * 0.3), TH.color.shade, B.depth).setOrigin(0, 1);       // sombra de abajo
     const blockFill = scene.add.rectangle(-w / 2, 0, w, h, C.frost, 0).setOrigin(0, 0.5);
-    const txt = T(scene, 0, 0, '', { size: Math.max(13, h - 2), bold: true, stroke: 0x000000, strokeThickness: 3 });
-    c.add([bg, ghost, fill, blockFill, txt]);
+    const fx = scene.add.graphics();
+    fx.lineStyle(1, TH.color.shade, B.tickAlpha);
+    for (const t of B.ticks) fx.lineBetween(-w / 2 + w * t, -h / 2 + 1, -w / 2 + w * t, h / 2 - 1);       // marcas 25/50/75 %
+    fx.lineStyle(1.5, B.edge, B.edgeAlpha); fx.strokeRoundedRect(-w / 2 - 3, -h / 2 - 3, w + 6, h + 6, r - 1);   // filo de latón
+    const txt = T(scene, 0, 1, '', { size: Math.max(14, h - 1), bold: true, stroke: TH.color.shade, strokeThickness: 4 });
+    c.add([bg, ghost, fill, shine, depth, blockFill, fx, txt]);
+    // El brillo y la sombra siguen al relleno (también mientras se anima)
+    const sync = () => { shine.width = fill.width; depth.width = fill.width; };
+    scene.events.on('update', sync);
+    c.once('destroy', () => scene.events.off('update', sync));
     let shownHp = null, counter = null;
     c.set = (hp, max, block = 0, animate = true) => {
       const r = Phaser.Math.Clamp(hp / max, 0, 1);
@@ -1840,14 +1861,15 @@
         scene.tweens.killTweensOf(ghost); scene.tweens.killTweensOf(fill);
         if (ghost.width < fill.width) ghost.width = fill.width;
         fill.width = nw;
-        ghost.setFillStyle(0xffffff, 0.9);
+        ghost.setFillStyle(TH.combat.light, 0.9);
         scene.tweens.add({ targets: ghost, width: nw, duration: 480, delay: 400, ease: 'Quad.inOut',   // el tramo perdido baja 400 ms después
-          onComplete: () => ghost.setFillStyle(0xffffff, 0.55) });
+          onComplete: () => ghost.setFillStyle(TH.combat.light, 0.55) });
       } else if (animate) {
         scene.tweens.killTweensOf(fill);
         ghost.width = Math.max(ghost.width, nw);
         scene.tweens.add({ targets: fill, width: nw, duration: 260, ease: 'Quad.out', onComplete: () => { ghost.width = nw; } });
       } else { scene.tweens.killTweensOf(fill); scene.tweens.killTweensOf(ghost); fill.width = nw; ghost.width = nw; }
+      sync();
     };
     return c;
   }
@@ -2174,9 +2196,14 @@
   function hud(scene, run, opts = {}) {
     const tip = opts.tip || tooltip(scene);
     const c = scene.add.container(0, 0).setDepth(LAYER.hud).setScrollFactor(0);
+    // Barra superior: banda de piedra oscura (algo más clara arriba), filo de oro viejo doble y sombra que cae sobre la escena
+    const HB = TH.combat.hud;
     const bg = scene.add.graphics();
-    bg.fillStyle(0x080b0a, 0.88); bg.fillRect(0, 0, 1280, 50);
-    bg.lineStyle(1, C.gold, 0.35); bg.lineBetween(0, 50, 1280, 50);
+    bg.fillGradientStyle(HB.top, HB.top, HB.bottom, HB.bottom, HB.alpha); bg.fillRect(0, 0, 1280, HB.h);
+    for (let i = 0; i < HB.shadow; i++) { bg.fillStyle(TH.color.shade, 0.32 * (1 - i / HB.shadow)); bg.fillRect(0, HB.h + i, 1280, 1); }
+    bg.lineStyle(1, TH.combat.light, 0.06); bg.lineBetween(0, 1, 1280, 1);                    // luz en el canto de arriba
+    bg.lineStyle(2, HB.edge, HB.edgeAlpha); bg.lineBetween(0, HB.h - 1, 1280, HB.h - 1);
+    bg.lineStyle(1, HB.edge, HB.edgeAlpha * 0.35); bg.lineBetween(0, HB.h - 5, 1280, HB.h - 5);
     c.add(bg);
 
     const heart = scene.add.image(26, 25, 'ic_heart').setIconScale(0.42);
