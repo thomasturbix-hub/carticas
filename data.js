@@ -2413,6 +2413,20 @@
    * añade una entrada { version, date, title, items: [{ head, lines }] } al principio. */
   const PATCH_NOTES = [
     {
+      version: '3.9', date: '2026-12-17', title: 'Pulido de oficio',
+      items: [
+        { head: 'Cartas y botones', icon: 'star', lines: [
+          'Los iconos de las cartas parecen piezas de metal y esmalte: con relieve, brillo y una luz del color de la carta detrás.',
+          'Todos los botones tienen volumen: degradado, filete de luz, contorno y remaches dorados en las esquinas.'] },
+        { head: 'Menú principal más claro', icon: 'book', lines: [
+          '«Nueva partida» (o «Continuar») es más grande y manda en la pantalla.',
+          '«Cómo jugar» y «Novedades» pasan a iconos arriba a la derecha, junto al idioma y los ajustes.'] },
+        { head: 'Escenarios', icon: 'campfire', lines: [
+          'El paso de un acto a otro usa los paisajes pintados: del bosque a las cumbres y de las cumbres a la caverna.',
+          'La hoguera ofrece sus dos opciones como losetas grandes con icono y lo que hacen; al desbloquear un personaje, un halo de luz lo recibe.'] }
+      ]
+    },
+    {
       version: '3.8', date: '2026-12-11', title: 'Más nítido, más vivo',
       items: [
         { head: 'Alta resolución y combate renovado', icon: 'star', lines: [

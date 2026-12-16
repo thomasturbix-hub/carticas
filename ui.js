@@ -1483,6 +1483,61 @@
   }
 
   /** Crea una carta. ctx.combat → textos con daño real; ctx.preview → mostrar versión mejorada. */
+  /**
+   * Icono «esmaltado» de las cartas (v3.9): el PNG plano de game-icons pasa a parecer una pieza de metal y esmalte
+   * incrustada en la ilustración: halo del color de la carta detrás, bisel (luz arriba-izquierda, sombra abajo-derecha)
+   * y un brillo suave en la mitad de arriba. Se genera una sola vez por icono y color (textura 'icc_<icono>_<color>', 256 px).
+   * Si el canvas falla, se usa el icono de siempre.
+   */
+  const CARD_ICON_PX = 256;
+  function cardIconTex(scene, icon, glow) {
+    const src = 'ic_' + icon, key = 'icc_' + icon + '_' + (glow >>> 0).toString(16);
+    if (scene.textures.exists(key)) return key;
+    try {
+      const img = scene.textures.get(src).getSourceImage();
+      if (!img || !img.width) return src;
+      const S = CARD_ICON_PX, PAD = 34, I = S - PAD * 2;   // margen para el halo
+      const mk = () => { const cv = document.createElement('canvas'); cv.width = S; cv.height = S; return cv; };
+      // 1) Icono a 190 px con suavizado alto
+      const ic = mk(), ix = ic.getContext('2d');
+      ix.imageSmoothingEnabled = true; ix.imageSmoothingQuality = 'high';
+      ix.drawImage(img, PAD, PAD, I, I);
+      // 2) Silueta (para el bisel y el halo)
+      const sil = mk(), sx = sil.getContext('2d');
+      sx.drawImage(ic, 0, 0); sx.globalCompositeOperation = 'source-in'; sx.fillStyle = '#fff'; sx.fillRect(0, 0, S, S);
+      const edge = (dx, dy, color) => {   // borde interior: silueta menos silueta desplazada
+        const e = mk(), ex = e.getContext('2d');
+        ex.drawImage(sil, 0, 0); ex.globalCompositeOperation = 'destination-out'; ex.drawImage(sil, dx, dy);
+        ex.globalCompositeOperation = 'source-in'; ex.fillStyle = color; ex.fillRect(0, 0, S, S);
+        return e;
+      };
+      const out = scene.textures.createCanvas(key, S, S), o = out.getContext();
+      // Halo del color de la carta (shadowBlur: funciona también en Safari)
+      const r = (glow >> 16) & 255, g = (glow >> 8) & 255, b = glow & 255;
+      const pool = o.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);   // luz de fondo: la ventana del arte parece iluminada
+      pool.addColorStop(0, `rgba(${r},${g},${b},0.42)`); pool.addColorStop(0.55, `rgba(${r},${g},${b},0.16)`); pool.addColorStop(1, `rgba(${r},${g},${b},0)`);
+      o.fillStyle = pool; o.fillRect(0, 0, S, S);
+      const halo = mk(), hx = halo.getContext('2d');
+      hx.shadowColor = `rgba(${r},${g},${b},1)`; hx.shadowBlur = 22; hx.drawImage(sil, 0, 0); hx.drawImage(sil, 0, 0);
+      hx.shadowBlur = 0; hx.globalCompositeOperation = 'source-in'; hx.fillStyle = `rgb(${r},${g},${b})`; hx.fillRect(0, 0, S, S);
+      o.save(); o.globalAlpha = 0.7; o.drawImage(halo, 0, 0); o.restore();
+      o.drawImage(ic, 0, 0);
+      // Bisel y brillo, solo dentro del icono
+      const lay = mk(), lx = lay.getContext('2d');
+      lx.drawImage(edge(5, 5, 'rgba(255,246,220,0.55)'), 0, 0);
+      lx.drawImage(edge(-5, -5, 'rgba(20,8,2,0.55)'), 0, 0);
+      const gr = lx.createLinearGradient(0, PAD, 0, S / 2 + 6);
+      gr.addColorStop(0, 'rgba(255,255,255,0.30)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      lx.fillStyle = gr; lx.fillRect(0, 0, S, S / 2 + 6);
+      lx.globalCompositeOperation = 'destination-in'; lx.drawImage(sil, 0, 0);
+      o.drawImage(lay, 0, 0);
+      out.refresh();
+      return key;
+    } catch (e) { return src; }
+  }
+  /** Color del halo del icono según el tipo de carta (sale de los tokens del juego). */
+  const ICON_GLOW = { attack: TH.color.ember, skill: TH.game.frost, power: TH.color.gold, curse: TH.game.arcane, status: TH.game.ash };
+
   function cardView(scene, card, ctx = {}) {
     const c = scene.add.container(0, 0);
     const shown = ctx.preview ? { ...card, up: true } : card;
@@ -1501,7 +1556,8 @@
     const hasKw = !!keywordLine(shown);   // con palabras clave en la ilustración, el icono sube y encoge un poco
     const ICON_PX = Math.round(A.h * (hasKw ? 0.6 : 0.66)), icx = A.x + A.w / 2, icy = A.y + A.h / 2 + (hasKw ? -1 : 3);
     const iconShadow = scene.add.image(icx + 1, icy + 3, 'ic_' + d.icon).setDisplaySize(ICON_PX + 4, ICON_PX + 4).setTintFill(TH.color.shade).setAlpha(TH.alpha.shadow);
-    const icon = scene.add.image(icx, icy, 'ic_' + d.icon).setDisplaySize(ICON_PX, ICON_PX);
+    const icKey = cardIconTex(scene, d.icon, ICON_GLOW[curse ? 'curse' : d.type] || TH.color.ember), icBig = icKey !== 'ic_' + d.icon;
+    const icon = scene.add.image(icx, icy, icKey).setDisplaySize(ICON_PX * (icBig ? CARD_ICON_PX / (CARD_ICON_PX - 68) : 1), ICON_PX * (icBig ? CARD_ICON_PX / (CARD_ICON_PX - 68) : 1));
     c.add([iconShadow, icon]);   // el icono cabe dentro del hueco transparente del marco: va encima de la base sin taparlo
     // Legendaria: marco dorado que late (sin movimiento con «Reducir movimiento»)
     if (d.rarity === 'legendary') {

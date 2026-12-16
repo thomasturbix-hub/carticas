@@ -23,16 +23,50 @@
   const TEX = 48, SLICE = 12;   // textura base 48×48 con esquinas de 12 px
   const BACK_RE = /^(←\s*)?(Volver|Cerrar|Cancelar|Atrás|Salir|Listo|Back|Close|Cancel|Leave|Done)\b/i;
 
-  /** Textura del fondo (variante × estado), generada una vez por juego. */
+  /**
+   * Textura del fondo (variante × estado), generada una vez por juego.
+   * v3.9: «metal y cuero» en vez de relleno plano: degradado vertical (luz arriba), filete de luz interior,
+   * contorno oscuro + borde del sistema y remaches dorados en las esquinas (las esquinas del NineSlice no se estiran).
+   * Si el canvas no está disponible, el relleno plano de siempre.
+   */
+  const rgba = (n, a) => `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
   function texture(scene, variant, hover) {
     const key = `uib_${variant}_${hover ? 'h' : 'n'}`;
     if (scene.textures.exists(key)) return key;
-    const v = VARIANTS[variant], g = scene.make.graphics({ x: 0, y: 0, add: false }), b = TH.borderWidth;
-    g.fillStyle(hover ? TH.shade(v.fill, TH.button.hoverLighten) : v.fill, 1);
+    const v = VARIANTS[variant], b = TH.borderWidth, Hi = root.CM_HIRES, R = Hi.R;
+    const fill = hover ? TH.shade(v.fill, TH.button.hoverLighten) : v.fill;
+    try {
+      const PW = Math.ceil(TEX * R), tex = scene.textures.createCanvas(key, PW, PW), x = tex.getContext();
+      x.scale(R, R);
+      const rr = (o, rad) => { x.beginPath(); x.roundRect ? x.roundRect(o, o, TEX - o * 2, TEX - o * 2, rad) : x.rect(o, o, TEX - o * 2, TEX - o * 2); };
+      // Relleno: degradado vertical (arriba +12 % de luz, abajo −30 %)
+      const gr = x.createLinearGradient(0, 0, 0, TEX);
+      gr.addColorStop(0, rgba(TH.shade(fill, 0.12), 1)); gr.addColorStop(0.5, rgba(fill, 1)); gr.addColorStop(1, rgba(TH.shade(fill, -0.3), 1));
+      rr(b / 2, TH.radius); x.fillStyle = gr; x.fill();
+      // Brasa en el principal: calor que sube desde abajo
+      if (variant === 'primary') { const e = x.createLinearGradient(0, TEX, 0, TEX * 0.45); e.addColorStop(0, rgba(C.ember, hover ? 0.42 : 0.3)); e.addColorStop(1, rgba(C.ember, 0)); rr(b / 2, TH.radius); x.fillStyle = e; x.fill(); }
+      // Filete de luz arriba y contorno interior oscuro (profundidad)
+      x.strokeStyle = rgba(0xffffff, hover ? 0.16 : 0.1); x.lineWidth = 1; x.beginPath(); x.moveTo(TH.radius + 2, b + 1.5); x.lineTo(TEX - TH.radius - 2, b + 1.5); x.stroke();
+      x.strokeStyle = rgba(C.outline, 0.7); x.lineWidth = 1; rr(b + 0.5, TH.radius - 1); x.stroke();
+      // Borde del sistema
+      x.strokeStyle = rgba(v.line, Math.min(1, v.la + (hover ? 0.25 : 0))); x.lineWidth = b; rr(b / 2, TH.radius); x.stroke();
+      // Remaches en las esquinas (no en las filas de opciones: allí estorban al texto)
+      if (variant !== 'option') {
+        x.fillStyle = rgba(variant === 'primary' ? C.gold : TH.shade(C.gold, -0.15), variant === 'primary' ? 0.95 : 0.7);
+        [[5, 5], [TEX - 5, 5], [5, TEX - 5], [TEX - 5, TEX - 5]].forEach(([cx, cy]) => { x.beginPath(); x.moveTo(cx, cy - 2.2); x.lineTo(cx + 2.2, cy); x.lineTo(cx, cy + 2.2); x.lineTo(cx - 2.2, cy); x.closePath(); x.fill(); });
+      }
+      tex.refresh();
+      if (R !== 1) Hi.logical(tex, TEX, TEX, PW, PW);
+      return key;
+    } catch (e) {
+      if (scene.textures.exists(key)) scene.textures.remove(key);
+    }
+    const g = scene.make.graphics({ x: 0, y: 0, add: false });
+    g.fillStyle(fill, 1);
     g.fillRoundedRect(b / 2, b / 2, TEX - b, TEX - b, TH.radius);
     g.lineStyle(b, v.line, v.la);
     g.strokeRoundedRect(b / 2, b / 2, TEX - b, TEX - b, TH.radius);
-    root.CM_HIRES.genTex(g, key, TEX, TEX);   // a R×, con tamaño lógico 48×48 (NineSlice nítido)
+    Hi.genTex(g, key, TEX, TEX);   // a R×, con tamaño lógico 48×48 (NineSlice nítido)
     g.destroy();
     return key;
   }

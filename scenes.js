@@ -554,6 +554,7 @@
 
       const saved = U.loadRun(), savedC = U.loadRun('custom');   // partida normal/diario y personalizada: guardados separados
       const step = 58, bo = { w: 300, h: TH.button.minH };
+      const big = { w: 340, h: 60, size: SZ.h3 };   // v3.9: la acción principal manda (más grande que el resto)
       let y = saved || savedC ? 452 : 480;
       if (saved || savedC) {   // con las dos, una al lado de la otra; el texto dice cuál es cuál
         const cont = [];
@@ -561,17 +562,18 @@
         if (savedC) cont.push([_t('cust.continue'), savedC]);
         cont.forEach(([label, r], i) => {
           const x = cont.length === 1 ? 640 : 640 + (i ? 155 : -155);
-          const b = button(this, x, y, label, () => { this.registry.set('run', r); go(this); }, { ...bo, variant: i ? 'secondary' : 'primary' });   // un solo primario
-          U.fitText(b.list.find((o) => o.type === 'Text') || b, bo.w - SP[4], 0, SZ.small);
+          const one = cont.length === 1, o = one ? big : { ...bo, variant: i ? 'secondary' : 'primary' };
+          const b = button(this, x, y, label, () => { this.registry.set('run', r); go(this); }, { ...o, variant: i ? 'secondary' : 'primary' });   // un solo primario
+          U.fitText(b.list.find((o) => o.type === 'Text') || b, (one ? big.w : bo.w) - SP[4], 0, SZ.small);
         });
-        y += step;
+        y += cont.length === 1 ? step + 6 : step;
       }
       let armed = false;
       const newBtn = button(this, 640, y, _t('s.nueva_partida'), () => {
         if (saved && !armed) { armed = true; newBtn.setLabel(_t('s.seguro_se_pierde_la_actual')); return; }
         this.scene.start('Prep');
-      }, { ...bo, variant: saved || savedC ? 'secondary' : 'primary' });
-      y += step;
+      }, saved || savedC ? { ...bo, variant: 'secondary' } : { ...big, variant: 'primary' });
+      y += saved || savedC ? step : step + 6;
       // Desafío diario: misma semilla para todos hoy; pide confirmación si hay una partida a medias
       const today = E.todayStr();
       const best = (loadMeta().daily || {})[today];
@@ -592,10 +594,11 @@
       button(this, 640, y, _t('s.records'), () => this.scene.start('Records'), { w: 146, h: bo.h, variant: 'secondary' });
       button(this, 640 + 154, y, _t('s.compendio'), () => this.scene.start('Compendium'), { w: 146, h: bo.h, variant: 'secondary' });
       y += step;
-      button(this, 640 - 77, y, _t('s.como_jugar'), () => this.showHelp(), { w: 146, h: bo.h, variant: 'secondary' });
-      button(this, 640 + 77, y, _t('s.novedades'), () => this.scene.start('News'), { w: 146, h: bo.h, variant: 'secondary' });
+      // v3.9: «Cómo jugar» y «Novedades» suben a la fila de iconos de arriba a la derecha (menos botones compitiendo abajo)
+      this.iconBtn(1116, 40, 'ic_book', _t('s.como_jugar'), () => this.showHelp());
+      const nb = this.iconBtn(1056, 40, 'ic_contract', _t('s.novedades'), () => this.scene.start('News'));
       if (M.hasUnreadNews(loadMeta())) {   // punto dorado: hay notas de una versión sin leer
-        const dot = this.add.circle(640 + 77 + 62, y - 18, 8, C.gold).setStrokeStyle(TH.borderWidth, TC.outline).setDepth(LY.units + 5);
+        const dot = this.add.circle(nb.x + 20, nb.y - 18, 8, C.gold).setStrokeStyle(TH.borderWidth, TC.outline).setDepth(LY.units + 5);
         this.tweens.add({ targets: dot, scale: { from: 1, to: 1.3 }, duration: DUR.pulse, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
       }
       T(this, 1266, 708, _t('s.carticas_magicas_v_0', { 0: D.LATEST_VERSION }), { size: SZ.small, color: C.muted, ox: 1, oy: 1 });
@@ -618,6 +621,15 @@
         else if (a === 'confirm') fm.confirm();
         else if (a === 'back' && this.wkLayer) { this.wkLayer.destroy(); this.wkLayer = null; }   // B cierra la ventana del Semanal
       });
+    }
+    /** Botón de icono de la fila de arriba (como ⚙ y 🌐) con su nombre en un consejo al pasar. */
+    iconBtn(x, y, icon, label, fn) {
+      const b = button(this, x, y, '', fn, { w: 52, h: TH.button.minH, variant: 'ghost' });
+      b.add(this.add.image(0, 0, icon).setIconScale(48 / 64 * 0.82));
+      b.noMain = true;
+      b.on('pointerover', () => this.tip.show(x - 90, y + 32, label, ''));
+      b.on('pointerout', () => this.tip.hide());
+      return b;
     }
     /** Nombre de un cosmético ([slot, id]) con su tipo: «Dorso de carta: Pergamino». */
     cosmeticName(c) { return _t('aff.rw.' + c[0], { n: D.COSMETICS[c[0]][c[1]].name }); }
@@ -4884,7 +4896,7 @@
       heading(this, 104, _t('s.hoguera'), _t('s.las_brasas_crepitan_puedes_descansar'));
       this.layer = this.add.container(0, 0);
       this.render();
-      if (!run.pending.done) showTip(this, 'hoguera', { x: 306, y: 486, w: 668, h: 68 });
+      if (!run.pending.done) showTip(this, 'hoguera', { x: 306, y: 366, w: 668, h: 208 });
     }
     render() {
       const run = this.run, p = run.pending;
@@ -4893,30 +4905,41 @@
         const healN = Math.min(E.restHealAmount(run), run.maxHp - run.hp);
         const noHeal = E.restHealAmount(run) <= 0;   // Núcleo Solar: las hogueras ya no curan
         const insomne = E.hasRelic(run, 'insomne');   // Ojo del Insomne: ni descansar ni mejorar
-        const restBtn = button(this, 470, 520, noHeal ? (E.hasPact(run, 'descanso') ? _t('s.descansar_pacto_sin_descanso') : insomne ? _t('rest.insomne') : _t('s.descansar_nucleo_solar')) : _t('s.descansar_0_pv', { 0: healN }), () => {
+        const restBtn = this.tile(470, noHeal ? (E.hasPact(run, 'descanso') ? _t('s.descansar_pacto_sin_descanso') : insomne ? _t('rest.insomne') : _t('s.descansar_nucleo_solar')) : _t('rest.rest'),
+          noHeal ? '' : healN > 0 ? _t('s.0_pv', { 0: healN }) : _t('rest.full'), 'ic_campfire', () => {
           const h = E.restHeal(run);
           floatText(this, 640, 300, _t('s.0_pv', { 0: h }), C.leaf, 44); Sfx.play('heal');
           this.hud.refresh(); U.saveRun(run); this.render();
-        }, { w: 320, h: 64, size: SZ.h3, variant: 'option' });   // las dos opciones de la hoguera: filas «option»
+        });   // v3.9: las dos opciones de la hoguera son losetas grandes con icono
         restBtn.setEnabled(!noHeal);
         this.layer.add(restBtn);
         const upgradable = run.deck.filter(E.canUpgrade);
-        const upBtn = button(this, 810, 520, _t('s.mejorar_una_carta'), () => {
+        const upBtn = this.tile(810, _t('s.mejorar_una_carta'), insomne ? '' : _t('rest.upDesc', { n: upgradable.length }), 'ic_hammer', () => {
           this.scene.launch('DeckView', {
             mode: 'upgrade', title: _t('s.elige_la_carta_a_mejorar'), cancelable: true,
             onPick: (uid) => { if (E.restUpgrade(run, uid)) { Sfx.play('win'); U.saveRun(run); this.render(); } }
           });
-        }, { w: 320, h: 64, size: SZ.h3, variant: 'option' });
+        });
         upBtn.setEnabled(upgradable.length > 0 && !insomne);
         if (insomne) upBtn.setLabel(_t('rest.insomneUp'));
         this.layer.add(upBtn);
         if (insomne) this.layer.add(button(this, 640, 610, _t('s.continuar'), () => { E.leaveScreen(run); go(this); }, { w: 240, variant: 'primary' }));
       } else {
-        this.layer.add(T(this, 640, 470, _t('s.recuperas_el_aliento_junto_al'), { size: SZ.body, style: 'italic', color: C.parch }));
+        this.layer.add(T(this, 640, 470, _t('s.recuperas_el_aliento_junto_al'), { size: SZ.body, style: 'italic', color: C.parch, stroke: TC.outline, strokeThickness: 4 }));
         this.layer.add(button(this, 640, 560, _t('s.continuar'), () => { E.leaveScreen(run); go(this); }, { w: 240, variant: 'primary' }));
       }
     }
   }
+
+  /** Hoguera (v3.9): loseta grande de elección (icono, nombre y efecto), sobre el botón único del juego. */
+  Rest.prototype.tile = function (x, title, detail, icon, fn) {
+    const W = 300, H = 196, b = button(this, x, 470, title, fn, { w: W, h: H, size: SZ.h3, variant: 'secondary' });
+    const txt = b.list.find((o) => o.type === 'Text');
+    if (txt) txt.setY(30);
+    b.add(this.add.image(0, -38, icon).setIconScale(1.25));
+    if (detail) b.add(U.fitText(T(this, 0, 68, detail, { size: SZ.small, color: C.muted, wrap: W - SP[5], align: 'center' }), W - SP[5], 40, SZ.micro));
+    return b;
+  };
 
   /* =================================================================
    * Cofre
@@ -5184,12 +5207,13 @@
       const act = E.actOf(run), III = act >= 3;
       this.done = false;
       // Capa del acto nuevo (debajo) y la del anterior (encima, se desvanece)
-      backdrop(this, III ? 'arcane' : 'frost');
+      // v3.9: los fondos pintados de cada acto (bosque → cumbres → abismo); sin imagen, los dibujados de antes
+      U.sceneBackdrop(this, III ? 'act3' : 'act2', III ? 'arcane' : 'frost');
       const before = this.children.list.length;
-      backdrop(this, III ? 'frost' : 'forest');
+      U.sceneBackdrop(this, III ? 'act2' : 'forest', III ? 'frost' : 'forest');
       const old = this.children.list.slice(before);
       old.forEach((o) => this.tweens.killTweensOf(o));
-      this.add.rectangle(640, 360, 1280, 720, 0x000000, 0.35);
+      this.add.rectangle(640, 360, 1280, 720, 0x000000, 0.2);
       this.add.image(640, 360, 'vignette');
       this.tweens.add({ targets: old, alpha: 0, duration: 1700, delay: 300, ease: 'Sine.inOut' });
       if (III) {
@@ -5754,7 +5778,14 @@
       const cd = D.CHARACTERS[id], key = 'art_' + cd.art;
       const layer = this.add.container(0, 0).setDepth(LY.modal);
       const dim = this.add.rectangle(640, 360, 1280, 720, 0x000000, 0.8).setInteractive();
-      const glow = this.add.circle(640, 340, 200, cd.color, 0.15);
+      // v3.9: halo de luz suave del color del personaje (antes un círculo plano)
+      if (!this.textures.exists('softglow')) {   // degradado radial blanco → transparente (se tiñe)
+        const tx = this.textures.createCanvas('softglow', 256, 256), cx = tx.getContext(), gr = cx.createRadialGradient(128, 128, 0, 128, 128, 128);
+        gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.4, 'rgba(255,255,255,0.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+        cx.fillStyle = gr; cx.fillRect(0, 0, 256, 256); tx.refresh();
+      }
+      const glow = this.add.image(640, 320, 'softglow').setTint(cd.color).setBlendMode(Phaser.BlendModes.ADD).setDisplaySize(620, 620).setAlpha(0.55);
+      if (!U.Opts.reduceMotion) this.tweens.add({ targets: glow, alpha: { from: 0.4, to: 0.65 }, duration: DUR.ambient, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
       const img = this.add.image(640, 470, key).setOrigin(0.5, 1);
       img.setScale(Math.min(320 / this.textures.get(key).getSourceImage().height, 400 / this.textures.get(key).getSourceImage().width)).setTint(0x000000);
       const title = T(this, 640, 90, _t('s.nuevo_personaje_0', { 0: cd.name }), { size: 60, font: 'display', color: C.gold, stroke: 0x000000, strokeThickness: 6 }).setAlpha(0);
